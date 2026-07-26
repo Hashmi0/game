@@ -46,6 +46,11 @@ export class GameScene extends Phaser.Scene {
   private missText?: Phaser.GameObjects.Text;
   private depthText?: Phaser.GameObjects.Text;
   private warningLine?: Phaser.GameObjects.Graphics;
+  private projectileAge = 0;
+  private readonly handlePointerCancel = (event: PointerEvent): void => {
+    event.preventDefault();
+    this.releaseAim();
+  };
 
   constructor() {
     super("game");
@@ -62,10 +67,19 @@ export class GameScene extends Phaser.Scene {
     this.createLauncher();
     this.createInput();
     this.drawAimGuide();
+    this.game.canvas.addEventListener("pointercancel", this.handlePointerCancel);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.canvas.removeEventListener("pointercancel", this.handlePointerCancel);
+    });
   }
 
   update(_time: number, delta: number): void {
     if (this.status !== "playing" || !this.projectile) return;
+    this.projectileAge += delta;
+    if (this.projectileAge > 4000) {
+      this.recoverFromIncompleteShot();
+      return;
+    }
     this.updateProjectile(delta / 1000);
   }
 
@@ -80,6 +94,7 @@ export class GameScene extends Phaser.Scene {
     this.combo = 0;
     this.status = "playing";
     this.isAiming = false;
+    this.projectileAge = 0;
   }
 
   private createBoardFrame(): void {
@@ -199,8 +214,11 @@ export class GameScene extends Phaser.Scene {
     this.input.on("pointerup", (pointer: Phaser.Input.Pointer) => {
       if (!this.isAiming || this.projectile || this.status !== "playing") return;
       this.setAim(pointer.x, pointer.y);
-      this.isAiming = false;
-      this.fire();
+      this.releaseAim();
+    });
+    this.input.on("pointerupoutside", () => this.releaseAim());
+    this.input.on("gameout", () => {
+      if (this.isAiming) this.releaseAim();
     });
 
     this.input.keyboard?.on("keydown-LEFT", () => this.nudgeAim(-0.08));
@@ -291,8 +309,25 @@ export class GameScene extends Phaser.Scene {
       velocity: direction.scale(SHOT_SPEED),
       banked: false,
     };
+    this.projectileAge = 0;
     this.currentPreview?.setVisible(false);
     this.aimGraphics?.setVisible(false);
+  }
+
+  private releaseAim(): void {
+    if (!this.isAiming || this.projectile || this.status !== "playing") return;
+    this.isAiming = false;
+    this.fire();
+  }
+
+  private recoverFromIncompleteShot(): void {
+    this.projectile?.circle.destroy();
+    this.projectile?.symbol.destroy();
+    this.projectile = undefined;
+    this.projectileAge = 0;
+    this.isAiming = false;
+    this.currentPreview?.setVisible(true);
+    this.drawAimGuide();
   }
 
   private updateProjectile(delta: number): void {
@@ -337,7 +372,13 @@ export class GameScene extends Phaser.Scene {
     const settled: GridCell = { row: target[0], col: target[1], color: shot.color };
     this.grid.set(settled);
     this.projectile = undefined;
-    this.resolveShot(settled, shot.banked);
+    this.projectileAge = 0;
+    try {
+      this.resolveShot(settled, shot.banked);
+    } catch (error) {
+      console.error("Bubble Reef could not finish resolving the shot.", error);
+      this.restoreLauncherAfterResolution();
+    }
   }
 
   private resolveShot(settled: GridCell, banked: boolean): void {
@@ -381,9 +422,7 @@ export class GameScene extends Phaser.Scene {
 
     this.currentColor = this.nextColor;
     this.nextColor = this.pickPlayableColor();
-    this.refreshPreviews();
-    this.aimGraphics?.setVisible(true);
-    this.drawAimGuide();
+    this.restoreLauncherAfterResolution();
   }
 
   private renderGrid(): void {
@@ -589,6 +628,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   private vibrate(pattern: number | number[]): void {
-    if ("vibrate" in navigator) navigator.vibrate(pattern);
+    try {
+      if (typeof navigator.vibrate === "function") navigator.vibrate(pattern);
+    } catch {
+      // Device feedback is optional and must never interrupt the game loop.
+    }
+  }
+
+  private restoreLauncherAfterResolution(): void {
+    this.projectile = undefined;
+    this.projectileAge = 0;
+    this.isAiming = false;
+    this.refreshPreviews();
+    this.drawAimGuide();
   }
 }
