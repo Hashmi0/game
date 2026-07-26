@@ -1,0 +1,74 @@
+:root {
+  color: #f2fffb;
+  background: #021925;
+  font-family: "Trebuchet MS", "Avenir Next", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#game-shell,
+#game {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% -15%, rgba(77, 232, 216, 0.28), transparent 42%),
+    linear-gradient(165deg, #063c55 0%, #021925 68%);
+}
+
+#game-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+
+#game {
+  width: min(100%, 500px);
+  height: min(100dvh - 16px, 900px);
+  min-height: 560px;
+  overflow: hidden;
+  border-radius: 26px;
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(203, 255, 244, 0.1);
+  touch-action: none;
+}
+
+#game canvas {
+  display: block;
+}
+
+@media (max-width: 520px) {
+  #game-shell {
+    padding: 0;
+  }
+
+  #game {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game canvas {
+    scroll-behavior: auto;
+  }
+}

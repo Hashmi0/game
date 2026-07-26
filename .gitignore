@@ -1,0 +1,13 @@
+# Private planning and local Codex artifacts
+.local/
+.superpowers/
+
+# Dependencies and generated output
+node_modules/
+dist/
+
+# Local environment and operating-system files
+.env
+.env.*
+!.env.example
+.DS_Store
